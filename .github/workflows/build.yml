@@ -23,7 +23,7 @@ jobs:
           cat << 'EOF' > settings.gradle
           pluginManagement {
               repositories {
-                  maven { name = 'Fabric'; url = 'https://maven.fabricmc.net' }
+                  maven { name = 'Fabric'; url = 'https://fabricmc.net' }
                   mavenCentral()
                   gradlePluginPortal()
               }
@@ -96,16 +96,16 @@ jobs:
           package com.kaijuno8;
 
           import net.fabricmc.api.ModInitializer;
+          import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
           import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
           import net.minecraft.entity.effect.StatusEffectInstance;
           import net.minecraft.entity.effect.StatusEffects;
           import net.minecraft.entity.player.PlayerEntity;
           import net.minecraft.entity.projectile.SmallFireballEntity;
           import net.minecraft.item.*;
-          import net.minecraft.recipe.Ingredient;
           import net.minecraft.registry.Registries;
           import net.minecraft.registry.Registry;
-          import net.minecraft.registry.entry.RegistryEntry;
+          import net.minecraft.server.network.ServerPlayerEntity;
           import net.minecraft.sound.SoundEvents;
           import net.minecraft.text.Text;
           import net.minecraft.util.Hand;
@@ -113,37 +113,15 @@ jobs:
           import net.minecraft.util.TypedActionResult;
           import net.minecraft.util.math.Vec3d;
           import net.minecraft.world.World;
-          import java.util.List;
-          import java.util.Map;
 
           public class KaijuNo8Mod implements ModInitializer {
               public static final String MOD_ID = "kaijuno8";
 
               public static final Item KAIJU_CORE = new Item(new Item.Settings());
-
-              public static final RegistryEntry<ArmorMaterial> DEFENSE_MATERIAL = Registry.registerReference(
-                  Registries.ARMOR_MATERIAL,
-                  Identifier.of(MOD_ID, "defense_suit"),
-                  new ArmorMaterial(
-                      Map.of(
-                          ArmorItem.Type.HELMET, 4,
-                          ArmorItem.Type.CHESTPLATE, 9,
-                          ArmorItem.Type.LEGGINGS, 7,
-                          ArmorItem.Type.BOOTS, 4
-                      ),
-                      20,
-                      SoundEvents.ITEM_ARMOR_EQUIP_NETHERITE,
-                      () -> Ingredient.ofItems(KAIJU_CORE),
-                      List.of(new ArmorMaterial.Layer(Identifier.of(MOD_ID, "defense_suit"))),
-                      3.0f,
-                      0.2f
-                  )
-              );
-
-              public static final Item SUIT_HELMET = new DefenseArmorItem(DEFENSE_MATERIAL, ArmorItem.Type.HELMET, new Item.Settings().maxDamage(500));
-              public static final Item SUIT_CHESTPLATE = new DefenseArmorItem(DEFENSE_MATERIAL, ArmorItem.Type.CHESTPLATE, new Item.Settings().maxDamage(650));
-              public static final Item SUIT_LEGGINGS = new DefenseArmorItem(DEFENSE_MATERIAL, ArmorItem.Type.LEGGINGS, new Item.Settings().maxDamage(600));
-              public static final Item SUIT_BOOTS = new DefenseArmorItem(DEFENSE_MATERIAL, ArmorItem.Type.BOOTS, new Item.Settings().maxDamage(520));
+              public static final Item SUIT_HELMET = new ArmorItem(ArmorMaterials.NETHERITE, ArmorItem.Type.HELMET, new Item.Settings().maxDamage(500));
+              public static final Item SUIT_CHESTPLATE = new ArmorItem(ArmorMaterials.NETHERITE, ArmorItem.Type.CHESTPLATE, new Item.Settings().maxDamage(650));
+              public static final Item SUIT_LEGGINGS = new ArmorItem(ArmorMaterials.NETHERITE, ArmorItem.Type.LEGGINGS, new Item.Settings().maxDamage(600));
+              public static final Item SUIT_BOOTS = new ArmorItem(ArmorMaterials.NETHERITE, ArmorItem.Type.BOOTS, new Item.Settings().maxDamage(520));
 
               public static final Item HOSHINA_BLADE = new SwordItem(ToolMaterials.NETHERITE, new Item.Settings().attributeModifiers(SwordItem.createAttributeModifiers(ToolMaterials.NETHERITE, 6, -1.8f))) {
                   @Override
@@ -198,14 +176,9 @@ jobs:
                               entries.add(DEFENSE_RIFLE);
                           }).build()
                   );
-              }
 
-              public static class DefenseArmorItem extends ArmorItem {
-                  public DefenseArmorItem(RegistryEntry<ArmorMaterial> material, Type type, Settings settings) {
-
-                  @Override
-                  public void inventoryTick(ItemStack stack, World world, net.minecraft.entity.Entity entity, int slot, boolean selected) {
-                      if (!world.isClient && entity instanceof PlayerEntity player) {
+                  ServerTickEvents.END_SERVER_TICK.register(server -> {
+                      for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
                           if (player.getInventory().getArmorStack(0).isOf(SUIT_BOOTS) &&
                               player.getInventory().getArmorStack(1).isOf(SUIT_LEGGINGS) &&
                               player.getInventory().getArmorStack(2).isOf(SUIT_CHESTPLATE) &&
@@ -215,25 +188,12 @@ jobs:
                               player.addStatusEffect(new StatusEffectInstance(StatusEffects.STRENGTH, 40, 1, false, false));
                           }
                       }
-                  }
+                  });
               }
-          }
           }
           EOF
 
       - uses: actions/setup-java@v4
         with:
           java-version: '21'
-          distribution: 'temurin'
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v3
-        with:
-          gradle-version: '8.10'
-      - name: Build Mod
-        run: gradle build
-      - name: Upload Jar
-        uses: actions/upload-artifact@v4
-        with:
-          name: KaijuNo8-Mod-1.21.1
-          path: build/libs/*.jar
           
