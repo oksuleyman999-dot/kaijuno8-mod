@@ -23,7 +23,7 @@ jobs:
           cat << 'EOF' > settings.gradle
           pluginManagement {
               repositories {
-                  maven { name = 'Fabric'; url = 'https://fabricmc.net' }
+                  maven { name = 'Fabric'; url = 'https://maven.fabricmc.net' }
                   mavenCentral()
                   gradlePluginPortal()
               }
@@ -32,7 +32,7 @@ jobs:
 
           cat << 'EOF' > build.gradle
           plugins {
-              id 'fabric-loom' version '1.7-SNAPSHOT'
+              id 'fabric-loom' version '1.8-SNAPSHOT'
               id 'maven-publish'
           }
           version = project.mod_version
