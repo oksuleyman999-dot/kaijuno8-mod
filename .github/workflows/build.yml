@@ -202,4 +202,5 @@ jobs:
 
               public static class DefenseArmorItem extends ArmorItem {
                   public DefenseArmorItem(RegistryEntry<ArmorMaterial> material, Type type, Settings settings) {
+
                   
