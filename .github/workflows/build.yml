@@ -192,8 +192,203 @@ jobs:
               }
           }
           EOF
+name: Build Kaiju No 8 Mod
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate Project Files
+        run: |
+          mkdir -p src/main/java/com/kaijuno8
+          mkdir -p src/main/resources/assets/kaijuno8/lang
+
+          cat << 'EOF' > gradle.properties
+          org.gradle.jvmargs=-Xmx2G
+          minecraft_version=1.21.1
+          yarn_mappings=1.21.1+build.3
+          loader_version=0.16.5
+          mod_version=1.0.0
+          maven_group=com.kaijuno8
+          archives_base_name=kaijuno8
+          fabric_version=0.104.0+1.21.1
+          EOF
+
+          cat << 'EOF' > settings.gradle
+          pluginManagement {
+              repositories {
+                  maven { name = 'Fabric'; url = 'https://fabricmc.net' }
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          EOF
+
+          cat << 'EOF' > build.gradle
+          plugins {
+              id 'fabric-loom' version '1.8-SNAPSHOT'
+              id 'maven-publish'
+          }
+          version = project.mod_version
+          group = project.maven_group
+          base { archivesName = project.archives_base_name }
+          repositories { mavenCentral() }
+          dependencies {
+              minecraft "com.mojang:minecraft:${project.minecraft_version}"
+              mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
+              modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+              modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+          }
+          processResources {
+              inputs.property "version", project.version
+              filesMatching("fabric.mod.json") { expand "version": project.version }
+          }
+          tasks.withType(JavaCompile).configureEach { it.options.release = 21 }
+          java {
+              withSourcesJar()
+              sourceCompatibility = JavaVersion.VERSION_21
+              targetCompatibility = JavaVersion.VERSION_21
+          }
+          EOF
+
+          cat << 'EOF' > src/main/resources/fabric.mod.json
+          {
+            "schemaVersion": 1,
+            "id": "kaijuno8",
+            "version": "${version}",
+            "name": "Kaiju No. 8 Mod",
+            "description": "Savunma Gucu ekipmanlari ve Kaiju gucleri.",
+            "authors": ["KaijuDev"],
+            "license": "MIT",
+            "environment": "*",
+            "entrypoints": {
+              "main": [ "com.kaijuno8.KaijuNo8Mod" ]
+            },
+            "depends": {
+              "fabricloader": ">=0.16.0",
+              "minecraft": "~1.21.1",
+              "java": ">=21",
+              "fabric-api": "*"
+            }
+          }
+          EOF
+
+          cat << 'EOF' > src/main/resources/assets/kaijuno8/lang/tr_tr.json
+          {
+            "itemGroup.kaijuno8.defense_force": "Kaiju No. 8: Savunma Gücü",
+            "item.kaijuno8.kaiju_core": "Kaiju Çekirdeği",
+            "item.kaijuno8.hoshina_blade": "Hoshina İkiz Kılıcı",
+            "item.kaijuno8.defense_rifle": "Savunma Gücü Tüfeği",
+            "item.kaijuno8.suit_helmet": "Savunma Gücü Maskesi",
+            "item.kaijuno8.suit_chestplate": "Savunma Gücü Zırhı (%98)",
+            "item.kaijuno8.suit_leggings": "Savunma Gücü Pantolonu",
+            "item.kaijuno8.suit_boots": "Savunma Gücü Botu"
+          }
+          EOF
+
+          cat << 'EOF' > src/main/java/com/kaijuno8/KaijuNo8Mod.java
+          package com.kaijuno8;
+
+          import net.fabricmc.api.ModInitializer;
+          import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+          import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
+          import net.minecraft.entity.effect.StatusEffectInstance;
+          import net.minecraft.entity.effect.StatusEffects;
+          import net.minecraft.entity.player.PlayerEntity;
+          import net.minecraft.entity.projectile.SmallFireballEntity;
+          import net.minecraft.item.*;
+          import net.minecraft.registry.Registries;
+          import net.minecraft.registry.Registry;
+          import net.minecraft.server.network.ServerPlayerEntity;
+          import net.minecraft.sound.SoundEvents;
+          import net.minecraft.text.Text;
+          import net.minecraft.util.Hand;
+          import net.minecraft.util.Identifier;
+          import net.minecraft.util.TypedActionResult;
+          import net.minecraft.util.math.Vec3d;
+          import net.minecraft.world.World;
+
+          public class KaijuNo8Mod implements ModInitializer {
+              public static final String MOD_ID = "kaijuno8";
+
+              public static final Item KAIJU_CORE = new Item(new Item.Settings());
+              public static final Item SUIT_HELMET = new ArmorItem(ArmorMaterials.NETHERITE, ArmorItem.Type.HELMET, new Item.Settings().maxDamage(500));
+              public static final Item SUIT_CHESTPLATE = new ArmorItem(ArmorMaterials.NETHERITE, ArmorItem.Type.CHESTPLATE, new Item.Settings().maxDamage(650));
+              public static final Item SUIT_LEGGINGS = new ArmorItem(ArmorMaterials.NETHERITE, ArmorItem.Type.LEGGINGS, new Item.Settings().maxDamage(600));
+              public static final Item SUIT_BOOTS = new ArmorItem(ArmorMaterials.NETHERITE, ArmorItem.Type.BOOTS, new Item.Settings().maxDamage(520));
+
+              public static final Item HOSHINA_BLADE = new SwordItem(ToolMaterials.NETHERITE, new Item.Settings().attributeModifiers(SwordItem.createAttributeModifiers(ToolMaterials.NETHERITE, 6, -1.8f))) {
+                  @Override
+                  public TypedActionResult<ItemStack> use(World world, PlayerEntity user, Hand hand) {
+                      if (!user.getItemCooldownManager().isCoolingDown(this)) {
+                          Vec3d look = user.getRotationVector();
+                          user.addVelocity(look.x * 1.8, 0.35, look.z * 1.8);
+                          user.velocityModified = true;
+                          user.getItemCooldownManager().set(this, 30);
+                          user.playSound(SoundEvents.ENTITY_PLAYER_ATTACK_SWEEP, 1.0f, 1.5f);
+                      }
+                      return TypedActionResult.success(user.getStackInHand(hand));
+                  }
+              };
+
+              public static final Item DEFENSE_RIFLE = new Item(new Item.Settings().maxCount(1)) {
+                  @Override
+                  public TypedActionResult<ItemStack> use(World world, PlayerEntity user, Hand hand) {
+                      if (!world.isClient && !user.getItemCooldownManager().isCoolingDown(this)) {
+                          Vec3d look = user.getRotationVector();
+                          SmallFireballEntity shot = new SmallFireballEntity(world, user, look.multiply(2.5));
+                          shot.setPosition(user.getX() + look.x, user.getEyeY() - 0.1, user.getZ() + look.z);
+                          world.spawnEntity(shot);
+                          user.getItemCooldownManager().set(this, 10);
+                      }
+                      user.playSound(SoundEvents.ENTITY_BLAZE_SHOOT, 1.0f, 1.8f);
+                      return TypedActionResult.success(user.getStackInHand(hand));
+                  }
+              };
+
+              @Override
+              public void onInitialize() {
+                  Registry.register(Registries.ITEM, Identifier.of(MOD_ID, "kaiju_core"), KAIJU_CORE);
+                  Registry.register(Registries.ITEM, Identifier.of(MOD_ID, "suit_helmet"), SUIT_HELMET);
+                  Registry.register(Registries.ITEM, Identifier.of(MOD_ID, "suit_chestplate"), SUIT_CHESTPLATE);
+                  Registry.register(Registries.ITEM, Identifier.of(MOD_ID, "suit_leggings"), SUIT_LEGGINGS);
+                  Registry.register(Registries.ITEM, Identifier.of(MOD_ID, "suit_boots"), SUIT_BOOTS);
+                  Registry.register(Registries.ITEM, Identifier.of(MOD_ID, "hoshina_blade"), HOSHINA_BLADE);
+                  Registry.register(Registries.ITEM, Identifier.of(MOD_ID, "defense_rifle"), DEFENSE_RIFLE);
+
+                  Registry.register(Registries.ITEM_GROUP, Identifier.of(MOD_ID, "defense_force"),
+                      FabricItemGroup.builder()
+                          .icon(() -> new ItemStack(KAIJU_CORE))
+                          .displayName(Text.translatable("itemGroup.kaijuno8.defense_force"))
+                          .entries((context, entries) -> {
+                              entries.add(KAIJU_CORE);
+                              entries.add(SUIT_HELMET);
+                              entries.add(SUIT_CHESTPLATE);
+                              entries.add(SUIT_LEGGINGS);
+                              entries.add(SUIT_BOOTS);
+                              entries.add(HOSHINA_BLADE);
+                              entries.add(DEFENSE_RIFLE);
+                          }).build()
+                  );
+
+                  ServerTickEvents.END_SERVER_TICK.register(server -> {
+                      for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+                          if (player.getInventory().getArmorStack(0).isOf(SUIT_BOOTS) &&
+                              player.getInventory().getArmorStack(1).isOf(SUIT_LEGGINGS) &&
+                              player.getInventory().getArmorStack(2).isOf(SUIT_CHESTPLATE) &&
+                              player.getInventory().getArmorStack(3).isOf(SUIT_HELMET)) {
+                              player.addStatusEffect(new StatusEffectInstance(StatusEffects.SPEED, 40, 2, false, false));
+                              player.addStatusEffect(new StatusEffectInstance(StatusEffects.JUMP_BOOST, 40, 2, false, false));
+                              player.addStatusEffect(new StatusEffectInstance(StatusEffects.STRENGTH, 40, 1, false, false));
+                          }
+                      }
+                  });
+              }
+          }
+          EOF
 
       - uses: actions/setup-java@v4
         with:
           java-version: '21'
+          
           
