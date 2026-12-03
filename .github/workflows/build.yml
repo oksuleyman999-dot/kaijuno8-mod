@@ -218,6 +218,7 @@ jobs:
                   }
               }
           }
+          }
           EOF
 
       - uses: actions/setup-java@v4
