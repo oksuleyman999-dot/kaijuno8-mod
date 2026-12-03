@@ -203,4 +203,36 @@ jobs:
               public static class DefenseArmorItem extends ArmorItem {
                   public DefenseArmorItem(RegistryEntry<ArmorMaterial> material, Type type, Settings settings) {
 
-                  
+                  @Override
+                  public void inventoryTick(ItemStack stack, World world, net.minecraft.entity.Entity entity, int slot, boolean selected) {
+                      if (!world.isClient && entity instanceof PlayerEntity player) {
+                          if (player.getInventory().getArmorStack(0).isOf(SUIT_BOOTS) &&
+                              player.getInventory().getArmorStack(1).isOf(SUIT_LEGGINGS) &&
+                              player.getInventory().getArmorStack(2).isOf(SUIT_CHESTPLATE) &&
+                              player.getInventory().getArmorStack(3).isOf(SUIT_HELMET)) {
+                              player.addStatusEffect(new StatusEffectInstance(StatusEffects.SPEED, 40, 2, false, false));
+                              player.addStatusEffect(new StatusEffectInstance(StatusEffects.JUMP_BOOST, 40, 2, false, false));
+                              player.addStatusEffect(new StatusEffectInstance(StatusEffects.STRENGTH, 40, 1, false, false));
+                          }
+                      }
+                  }
+              }
+          }
+          EOF
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.8'
+      - name: Build Mod
+        run: gradle build
+      - name: Upload Jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: KaijuNo8-Mod-1.21.1
+          path: build/libs/*.jar
+          
